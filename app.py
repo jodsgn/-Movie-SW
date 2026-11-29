@@ -1,4 +1,5 @@
 from pathlib import Path
+import math
 import joblib
 import pandas as pd
 
@@ -20,9 +21,44 @@ def main():
         try:
             if choice == '0': break
             if choice == '1':
-                year = int(input('개봉 연도: ')); mean = float(input('초기 관객 평균 평점(0.5~5): ')); count = int(input('평가 인원(10명 이상): '))
+                try:
+                    year = int(input('개봉 연도: '))
+                except ValueError:
+                    print('개봉 연도는 정수로 입력하세요.')
+                    continue
+                if not 1870 <= year <= 2100:
+                    print('개봉 연도는 1870~2100 사이로 입력하세요.')
+                    continue
+
+                try:
+                    mean = float(input('초기 관객 평균 평점(0.5~5): '))
+                except ValueError:
+                    print('초기 관객 평균 평점은 숫자로 입력하세요.')
+                    continue
+                if not math.isfinite(mean) or not .5 <= mean <= 5:
+                    print('초기 관객 평균 평점은 0.5~5 사이로 입력하세요.')
+                    continue
+
+                try:
+                    count = int(input('평가 인원(10명 이상): '))
+                except ValueError:
+                    print('평가 인원은 정수로 입력하세요.')
+                    continue
+                if count < 10:
+                    print('평가 인원은 10명 이상이어야 합니다.')
+                    continue
+
                 genre = input('장르 ('+', '.join(genres)+', 여러 개는 |로 구분): ').strip()
-                if not (1870 <= year <= 2100 and .5 <= mean <= 5 and count >= 10 and set(genre.split('|')) <= set(genres)): raise ValueError
+                genre_names = [name.strip() for name in genre.split('|')] if genre else []
+                if not genre_names or any(not name for name in genre_names):
+                    print('장르를 입력하세요.')
+                    continue
+                invalid_genres = sorted(set(genre_names) - set(genres))
+                if invalid_genres:
+                    print('유효하지 않은 장르입니다: ' + ', '.join(invalid_genres))
+                    print('사용 가능한 장르: ' + ', '.join(genres))
+                    continue
+                genre = '|'.join(dict.fromkeys(genre_names))
                 row = pd.DataFrame([dict(year=year,a_mean=mean,a_count=count,genres=genre)])
                 print(f'예상 평점: {predict(bundle,row)[0]:.2f}/5')
             elif choice in ('2','3'):
