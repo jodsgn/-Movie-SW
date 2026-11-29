@@ -100,6 +100,59 @@ def recommend_by_genres(bundle, movies, genres):
         print(f'   예상 평점: {row.prediction:.2f} / 5.00 | 개봉 연도: {row.year}')
         print(f'   장르: {row.genres.replace("|", ", ")}')
 
+def recommend_by_year_and_rating(bundle, movies):
+    try:
+        start = int(input('최소 개봉 연도: '))
+    except ValueError:
+        print('최소 개봉 연도는 정수로 입력하세요.')
+        return
+    try:
+        end = int(input('최대 개봉 연도: '))
+    except ValueError:
+        print('최대 개봉 연도는 정수로 입력하세요.')
+        return
+    if not (1870 <= start <= 2100 and 1870 <= end <= 2100):
+        print('개봉 연도는 1870~2100 사이로 입력하세요.')
+        return
+    if start > end:
+        print('최소 개봉 연도가 최대 개봉 연도보다 클 수 없습니다.')
+        return
+
+    try:
+        threshold = float(input('최소 예상 평점(0.5~5): '))
+    except ValueError:
+        print('최소 예상 평점은 숫자로 입력하세요.')
+        return
+    if not math.isfinite(threshold) or not .5 <= threshold <= 5:
+        print('최소 예상 평점은 0.5~5 사이로 입력하세요.')
+        return
+
+    order = input('정렬 순서 (1: 높은 평점순, 2: 낮은 평점순, Enter: 높은 평점순): ').strip()
+    if order not in ('', '1', '2'):
+        print('정렬 순서는 1 또는 2로 입력하세요.')
+        return
+    ascending = order == '2'
+
+    rows = movies[movies.year.between(start, end)].copy()
+    if rows.empty:
+        print('해당 연도 범위에 영화가 없습니다.')
+        return
+    rows['prediction'] = predict(bundle, rows)
+    result = rows[rows.prediction >= threshold].sort_values(
+        'prediction', ascending=ascending
+    ).head(5)
+    if result.empty:
+        print('조건에 맞는 영화가 없습니다.')
+        return
+
+    sort_label = '낮은 평점순' if ascending else '높은 평점순'
+    print('\n연도·평점 조건 추천 TOP 5')
+    print(f'조건: {start}~{end}년, 예상 평점 {threshold:.2f} 이상 | 정렬: {sort_label}')
+    for rank, (_, row) in enumerate(result.iterrows(), start=1):
+        print(f'{rank}. {row.title}')
+        print(f'   개봉 연도: {row.year} | 장르: {row.genres.replace("|", ", ")}')
+        print(f'   예상 평점: {row.prediction:.2f} / 5.00')
+
 def main():
     if not (ROOT/'model_1m.joblib').exists():
         print('먼저 python train_1m.py를 실행하세요.'); return
@@ -116,38 +169,7 @@ def main():
             elif choice == '2':
                 recommend_by_genres(bundle, movies, genres)
             elif choice == '3':
-                try:
-                    start = int(input('최소 개봉 연도: '))
-                except ValueError:
-                    print('최소 개봉 연도는 정수로 입력하세요.')
-                    continue
-                try:
-                    end = int(input('최대 개봉 연도: '))
-                except ValueError:
-                    print('최대 개봉 연도는 정수로 입력하세요.')
-                    continue
-                if not (1870 <= start <= 2100 and 1870 <= end <= 2100):
-                    print('개봉 연도는 1870~2100 사이로 입력하세요.')
-                    continue
-                if start > end:
-                    print('최소 개봉 연도가 최대 개봉 연도보다 클 수 없습니다.')
-                    continue
-                try:
-                    threshold = float(input('최소 예상 평점(0.5~5): '))
-                except ValueError:
-                    print('최소 예상 평점은 숫자로 입력하세요.')
-                    continue
-                if not math.isfinite(threshold) or not .5 <= threshold <= 5:
-                    print('최소 예상 평점은 0.5~5 사이로 입력하세요.')
-                    continue
-                rows = movies[movies.year.between(start,end)].copy()
-                if rows.empty: print('조건에 맞는 영화가 없습니다.'); continue
-                rows['prediction'] = predict(bundle,rows)
-                result = rows[rows.prediction >= threshold].sort_values('prediction',ascending=False).head(5)
-                if result.empty: print('조건에 맞는 영화가 없습니다.')
-                else:
-                    for rank, (_, r) in enumerate(result.iterrows(), start=1):
-                        print(f"{rank}. {r.title} | 예상 평점 {r.prediction:.2f}/5")
+                recommend_by_year_and_rating(bundle, movies)
             else: print('메뉴 번호를 확인하세요.')
         except ValueError: print('입력 범위와 형식을 확인하세요.')
 
