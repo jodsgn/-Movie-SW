@@ -64,7 +64,16 @@ def main():
             elif choice in ('2','3'):
                 if choice == '2':
                     genre = input('장르 ('+', '.join(genres)+'): ').strip()
-                    rows = movies[movies.genres.apply(lambda s: genre in s.split('|'))].copy()
+                    if not genre:
+                        print('장르를 입력하세요.')
+                        continue
+                    genre_lookup = {name.casefold(): name for name in genres}
+                    canonical_genre = genre_lookup.get(genre.casefold())
+                    if canonical_genre is None:
+                        print('유효하지 않은 장르입니다: ' + genre)
+                        print('사용 가능한 장르: ' + ', '.join(genres))
+                        continue
+                    rows = movies[movies.genres.apply(lambda s: canonical_genre in s.split('|'))].copy()
                     threshold = .5
                 else:
                     start = int(input('최소 개봉 연도: ')); end = int(input('최대 개봉 연도: ')); threshold = float(input('최소 예상 평점(0.5~5): '))
@@ -74,7 +83,11 @@ def main():
                 rows['prediction'] = predict(bundle,rows)
                 result = rows[rows.prediction >= threshold].sort_values('prediction',ascending=False).head(5)
                 if result.empty: print('조건에 맞는 영화가 없습니다.')
-                for _, r in result.iterrows(): print(f"{r.title} | 예상 평점 {r.prediction:.2f}/5")
+                if choice == '2':
+                    for rank, (_, r) in enumerate(result.iterrows(), start=1):
+                        print(f"{rank}. {r.title} | 예상 평점 {r.prediction:.2f}/5")
+                else:
+                    for _, r in result.iterrows(): print(f"{r.title} | 예상 평점 {r.prediction:.2f}/5")
             else: print('메뉴 번호를 확인하세요.')
         except ValueError: print('입력 범위와 형식을 확인하세요.')
 
