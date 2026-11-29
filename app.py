@@ -76,8 +76,30 @@ def main():
                     rows = movies[movies.genres.apply(lambda s: canonical_genre in s.split('|'))].copy()
                     threshold = .5
                 else:
-                    start = int(input('최소 개봉 연도: ')); end = int(input('최대 개봉 연도: ')); threshold = float(input('최소 예상 평점(0.5~5): '))
-                    if start > end or not .5 <= threshold <= 5: raise ValueError
+                    try:
+                        start = int(input('최소 개봉 연도: '))
+                    except ValueError:
+                        print('최소 개봉 연도는 정수로 입력하세요.')
+                        continue
+                    try:
+                        end = int(input('최대 개봉 연도: '))
+                    except ValueError:
+                        print('최대 개봉 연도는 정수로 입력하세요.')
+                        continue
+                    if not (1870 <= start <= 2100 and 1870 <= end <= 2100):
+                        print('개봉 연도는 1870~2100 사이로 입력하세요.')
+                        continue
+                    if start > end:
+                        print('최소 개봉 연도가 최대 개봉 연도보다 클 수 없습니다.')
+                        continue
+                    try:
+                        threshold = float(input('최소 예상 평점(0.5~5): '))
+                    except ValueError:
+                        print('최소 예상 평점은 숫자로 입력하세요.')
+                        continue
+                    if not math.isfinite(threshold) or not .5 <= threshold <= 5:
+                        print('최소 예상 평점은 0.5~5 사이로 입력하세요.')
+                        continue
                     rows = movies[movies.year.between(start,end)].copy()
                 if rows.empty: print('조건에 맞는 영화가 없습니다.'); continue
                 rows['prediction'] = predict(bundle,rows)
@@ -87,7 +109,8 @@ def main():
                     for rank, (_, r) in enumerate(result.iterrows(), start=1):
                         print(f"{rank}. {r.title} | 예상 평점 {r.prediction:.2f}/5")
                 else:
-                    for _, r in result.iterrows(): print(f"{r.title} | 예상 평점 {r.prediction:.2f}/5")
+                    for rank, (_, r) in enumerate(result.iterrows(), start=1):
+                        print(f"{rank}. {r.title} | 예상 평점 {r.prediction:.2f}/5")
             else: print('메뉴 번호를 확인하세요.')
         except ValueError: print('입력 범위와 형식을 확인하세요.')
 
