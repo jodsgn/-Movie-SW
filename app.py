@@ -9,6 +9,61 @@ def predict(bundle, rows):
     x = pd.concat([rows[['a_mean','a_count','year']], rows.genres.str.get_dummies(sep='|').add_prefix('genre_')],axis=1)
     return bundle['model'].predict(x.reindex(columns=bundle['columns'],fill_value=0)).clip(.5,5)
 
+def predict_movie_rating(bundle, genres):
+    try:
+        year = int(input('개봉 연도: '))
+    except ValueError:
+        print('개봉 연도는 정수로 입력하세요.')
+        return
+    if not 1870 <= year <= 2100:
+        print('개봉 연도는 1870~2100 사이로 입력하세요.')
+        return
+
+    try:
+        mean = float(input('초기 관객 평균 평점(0.5~5): '))
+    except ValueError:
+        print('초기 관객 평균 평점은 숫자로 입력하세요.')
+        return
+    if not math.isfinite(mean) or not .5 <= mean <= 5:
+        print('초기 관객 평균 평점은 0.5~5 사이로 입력하세요.')
+        return
+
+    try:
+        count = int(input('평가 인원(10명 이상): '))
+    except ValueError:
+        print('평가 인원은 정수로 입력하세요.')
+        return
+    if count < 10:
+        print('평가 인원은 10명 이상이어야 합니다.')
+        return
+
+    genre = input('장르 ('+', '.join(genres)+', 여러 개는 |로 구분): ').strip()
+    genre_names = [name.strip() for name in genre.split('|')] if genre else []
+    if not genre_names or any(not name for name in genre_names):
+        print('장르를 입력하세요.')
+        return
+
+    genre_lookup = {name.casefold(): name for name in genres}
+    invalid_genres = sorted({name for name in genre_names if name.casefold() not in genre_lookup})
+    if invalid_genres:
+        print('유효하지 않은 장르입니다: ' + ', '.join(invalid_genres))
+        print('사용 가능한 장르: ' + ', '.join(genres))
+        return
+
+    canonical_genres = list(dict.fromkeys(genre_lookup[name.casefold()] for name in genre_names))
+    row = pd.DataFrame([dict(
+        year=year,
+        a_mean=mean,
+        a_count=count,
+        genres='|'.join(canonical_genres),
+    )])
+    rating = predict(bundle, row)[0]
+    print('\n영화 평점 예측 결과')
+    print(f'예상 평점: {rating:.2f} / 5.00')
+    print(f'입력 정보: 개봉 연도 {year}, 초기 평균 평점 {mean:.2f}, 평가 인원 {count}명')
+    print(f'장르: {", ".join(canonical_genres)}')
+    print('참고: 입력한 정보를 바탕으로 한 모델 예측이며 실제 평점을 보장하지 않습니다.')
+
 def main():
     if not (ROOT/'model_1m.joblib').exists():
         print('먼저 python train_1m.py를 실행하세요.'); return
@@ -21,46 +76,7 @@ def main():
         try:
             if choice == '0': break
             if choice == '1':
-                try:
-                    year = int(input('개봉 연도: '))
-                except ValueError:
-                    print('개봉 연도는 정수로 입력하세요.')
-                    continue
-                if not 1870 <= year <= 2100:
-                    print('개봉 연도는 1870~2100 사이로 입력하세요.')
-                    continue
-
-                try:
-                    mean = float(input('초기 관객 평균 평점(0.5~5): '))
-                except ValueError:
-                    print('초기 관객 평균 평점은 숫자로 입력하세요.')
-                    continue
-                if not math.isfinite(mean) or not .5 <= mean <= 5:
-                    print('초기 관객 평균 평점은 0.5~5 사이로 입력하세요.')
-                    continue
-
-                try:
-                    count = int(input('평가 인원(10명 이상): '))
-                except ValueError:
-                    print('평가 인원은 정수로 입력하세요.')
-                    continue
-                if count < 10:
-                    print('평가 인원은 10명 이상이어야 합니다.')
-                    continue
-
-                genre = input('장르 ('+', '.join(genres)+', 여러 개는 |로 구분): ').strip()
-                genre_names = [name.strip() for name in genre.split('|')] if genre else []
-                if not genre_names or any(not name for name in genre_names):
-                    print('장르를 입력하세요.')
-                    continue
-                invalid_genres = sorted(set(genre_names) - set(genres))
-                if invalid_genres:
-                    print('유효하지 않은 장르입니다: ' + ', '.join(invalid_genres))
-                    print('사용 가능한 장르: ' + ', '.join(genres))
-                    continue
-                genre = '|'.join(dict.fromkeys(genre_names))
-                row = pd.DataFrame([dict(year=year,a_mean=mean,a_count=count,genres=genre)])
-                print(f'예상 평점: {predict(bundle,row)[0]:.2f}/5')
+                predict_movie_rating(bundle, genres)
             elif choice in ('2','3'):
                 if choice == '2':
                     genre = input('장르 ('+', '.join(genres)+'): ').strip()
